@@ -19,10 +19,10 @@ env:
   # Plafond APK extension : 5 Mio (budget pack de base 100 Mo, voir README).
   MAX_APK_BYTES: "5242880"
   # Empreinte SHA-256 du certificat de la clé stable (cache CI, même
-  # mécanisme qu'Ocelys). Vide uniquement pendant l'amorçage initial :
-  # le premier run génère la clé, imprime l'empreinte, puis elle est
-  # épinglée ici et vérifiée à chaque run. Ne jamais régénérer en silence.
-  EXPECTED_SIGNING_CERT_SHA256: ""
+  # mécanisme qu'Ocelys). Clé générée au premier run 50612812335
+  # (0.2.1, amorçage), empreinte relevée sur l'APK produit et épinglée
+  # ici, vérifiée à chaque run. Ne jamais régénérer en silence.
+  EXPECTED_SIGNING_CERT_SHA256: "b0eb1f24d2adf41eed080fa67a556f25a7115c349b87cf4770cbc276774089a4"
 
 jobs:
   build:

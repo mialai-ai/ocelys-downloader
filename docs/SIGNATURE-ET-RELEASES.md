@@ -22,9 +22,10 @@ par une autre clé ne s'installe pas par-dessus l'application installée
   prévue si un ancien cache réapparaît, même clé, même empreinte).
 - Empreinte épinglée : `EXPECTED_SIGNING_CERT_SHA256` dans
   `.github/workflows/android.yml` (source unique, relue par le workflow
-  pré-release et le workflow de garde du cache). Vide uniquement
-  pendant l'amorçage initial, le temps de relever l'empreinte du
-  premier run et de l'épingler.
+  pré-release et le workflow de garde du cache) :
+  `b0eb1f24d2adf41eed080fa67a556f25a7115c349b87cf4770cbc276774089a4`
+  Clé générée au run d'amorçage 50612812335 (0.2.1), empreinte relevée
+  sur l'APK release produit.
 - L'APK publié (artefact Actions, pré-release Obtainium, release
   stable) est l'APK **release R8 signé par cette clé stable**.
   Plus aucune pré-release avec un APK debug éphémère.
