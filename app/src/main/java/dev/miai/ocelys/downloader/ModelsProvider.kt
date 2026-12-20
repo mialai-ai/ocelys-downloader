@@ -26,7 +26,7 @@ class ModelsProvider : ContentProvider() {
 
     override fun onCreate(): Boolean = true
 
-    private fun requireContext() = context ?: throw IllegalStateException("Provider sans contexte")
+    private fun appContext() = context ?: throw IllegalStateException("Provider sans contexte")
 
     override fun query(
         uri: Uri,
@@ -35,7 +35,7 @@ class ModelsProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor {
-        val context = requireContext()
+        val context = appContext()
         CallerVerifier.requireAuthorized(context)
         val segments = uri.pathSegments
         val models = when {
@@ -64,7 +64,7 @@ class ModelsProvider : ContentProvider() {
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val context = requireContext()
+        val context = appContext()
         CallerVerifier.requireAuthorized(context)
         if (mode != "r") {
             throw SecurityException("Bridge en lecture seule : mode « $mode » refusé.")
