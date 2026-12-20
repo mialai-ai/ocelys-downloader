@@ -41,8 +41,8 @@ android {
 
     signingConfigs {
         // Debug explicitement sur la même clé stable que la release, comme
-        # Ocelys : sans cela, Gradle peut ignorer le keystore restauré et
-        # générer une clé éphémère pour le debug.
+        // Ocelys : sans cela, Gradle peut ignorer le keystore restauré et
+        // générer une clé éphémère pour le debug.
         if (hasReleaseSigning) {
             getByName("debug") {
                 storeFile = file(releaseKeystorePath!!)
