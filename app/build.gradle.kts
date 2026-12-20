@@ -4,9 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
-// Signature release : uniquement depuis l'environnement CI (secrets GitHub),
-// jamais depuis un fichier du dépôt. Sans ces variables, la variante release
-// est produite non signée (preuve R8/taille/permissions) et n'est pas publiée.
+// Signature : clé stable restaurée depuis le cache CI (même mécanisme
+// qu'Ocelys), passée par l'environnement du workflow. Jamais de clé dans
+// le dépôt. Sans ces variables (build local), la variante release est
+// produite non signée et n'est pas publiée.
 val releaseKeystorePath = System.getenv("OCELYS_DOWNLOADER_KEYSTORE_PATH")
 val releaseKeystorePassword = System.getenv("OCELYS_DOWNLOADER_KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("OCELYS_DOWNLOADER_KEY_ALIAS")
@@ -32,8 +33,8 @@ android {
         applicationId = "dev.miai.ocelys.downloader"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         buildConfigField("String", "OCELYS_PACKAGE", "\"dev.miai.orbittouch\"")
         buildConfigField("String", "OCELYS_CERT_SHA256", "\"$ocelysCertSha256\"")
     }
@@ -62,10 +63,9 @@ android {
             }
         }
         debug {
-            // APK de test uniquement, nommé comme tel en CI. Même package que
-            // la release pour pouvoir tester le vrai bridge avec Ocelys ;
-            // il faudra le désinstaller avant la première release signée.
-            // Il ne doit jamais être publié dans une release GitHub/Obtainium.
+            // Même package et même clé stable (cache CI, comme Ocelys) que
+            // la release : les pré-releases Obtainium contiennent l'APK
+            // release signé par cette clé, installation par-dessus.
             versionNameSuffix = "-debug"
         }
     }

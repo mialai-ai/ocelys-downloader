@@ -1,7 +1,17 @@
-Ocelys Downloader is the optional companion app for Ocelys. Ocelys itself has zero network permission; this app is the only one with Internet access, solely to download OCR and translation models from their official source when you explicitly tap download, verify their pinned SHA-256 fingerprint, then hand them to Ocelys locally through a read-only bridge that is disabled by default.
+Ocelys Downloader is the optional companion app for Ocelys. Ocelys itself has zero network permission; this app is the only one of the pair with Internet access, solely to download OCR and translation models and hand them to Ocelys locally.
 
-It never receives your text, screenshots or images. OCR and translation run inside Ocelys, on device. No permanent service, no tracking, no ads.
+Without Ocelys it is of little use: it is a model downloader, not an OCR engine or a translator. OCR and translation run inside Ocelys, on device, on explicit action. The app interface is currently in French.
 
-The INTERNET permission is only used for the model downloads you trigger. Source, size and license are shown before every download. Models are free data (Tesseract, Apache-2.0; Bergamot/Mozilla, MPL-2.0), not executable code. You can also import a model file manually, with no network, under the same fingerprint check.
+What it downloads, only when you tap Download, with source, size and license shown beforehand:
+• Tesseract OCR models (English, French), free Apache-2.0 data, from the official tesseract-ocr repository.
+• English → French Bergamot / Firefox Translations pack from Mozilla, free MPL-2.0 data, from Mozilla's official registry.
+
+Every file is checked against a pinned SHA-256 fingerprint and exact size before installation; a different file is refused. These are data files, not executable code. You can also import model files manually, with no network, under the same check.
+
+It never receives your text, screenshots or images. No account, no tracking, no analytics, no ads, no permanent service, no background polling.
+
+The INTERNET permission is only used for the downloads you trigger; ACCESS_NETWORK_STATE is used to honestly report "no connection" before trying. The bridge to Ocelys is local, read-only and disabled by default: Ocelys can only fetch the models you downloaded, after its identity is verified.
+
+Independent project, not affiliated with Tesseract, Mozilla or Breezy Weather. Code under the GPL-3.0 license.
 
 Note: AI-generated code.

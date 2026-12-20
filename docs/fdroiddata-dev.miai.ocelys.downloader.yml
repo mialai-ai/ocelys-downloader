@@ -1,0 +1,38 @@
+# BROUILLON NON SOUMIS — métadonnées fdroiddata préparées le 2026-12-20.
+# Aucun dépôt F-Droid sans feu vert ultérieur de Miai. Voir docs/FDROID.md.
+# Fichier destiné, le jour venu, à metadata/dev.miai.ocelys.downloader.yml
+# dans le dépôt fdroiddata. Les descriptions vivent dans le fastlane du
+# dépôt source, pas ici.
+AntiFeatures:
+  NonFreeNet:
+    en-US: Downloads free OCR and translation model data, only when the
+      user taps download, from GitHub raw (Tesseract) and Google Cloud
+      Storage (Mozilla registry). Pinned SHA-256 fingerprints, no user
+      data sent, manual offline import also available.
+Categories:
+  - System
+  - Internet
+License: GPL-3.0-only
+AuthorName: Miai
+SourceCode: https://github.com/mialai-ai/ocelys-downloader
+IssueTracker: https://github.com/mialai-ai/ocelys-downloader/issues
+Changelog: https://github.com/mialai-ai/ocelys-downloader/releases
+RepoType: git
+Repo: https://github.com/mialai-ai/ocelys-downloader.git
+Builds:
+  - versionName: 0.2.1
+    versionCode: 3
+    commit: v0.2.1
+    subdir: app
+    gradle:
+      - yes
+    # Pas de wrapper Gradle dans le dépôt : la CI utilise Gradle 8.11.1,
+    # JDK 17, compileSdk 35. À confirmer avec les relecteurs, ou ajouter
+    # un wrapper épinglé avant dépôt.
+# Build reproductible / AllowedAPKSigningKeys : seulement si prouvé avec
+# l'APK signé par la clé stable du cache CI. Sinon F-Droid signe avec sa
+# propre clé, sans mise à jour croisée Obtainium.
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.2.1
+CurrentVersionCode: 3

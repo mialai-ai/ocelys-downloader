@@ -18,6 +18,11 @@ concurrency:
 env:
   # Plafond APK extension : 5 Mio (budget pack de base 100 Mo, voir README).
   MAX_APK_BYTES: "5242880"
+  # Empreinte SHA-256 du certificat de la clé stable (cache CI, même
+  # mécanisme qu'Ocelys). Vide uniquement pendant l'amorçage initial :
+  # le premier run génère la clé, imprime l'empreinte, puis elle est
+  # épinglée ici et vérifiée à chaque run. Ne jamais régénérer en silence.
+  EXPECTED_SIGNING_CERT_SHA256: ""
 
 jobs:
   build:
@@ -49,49 +54,92 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      # Signature release : clé stable restaurée depuis les secrets du dépôt,
-      # jamais générée en CI. Sans secrets, on produit seulement un APK debug
-      # de test clairement nommé, plus une release non signée pour prouver
-      # R8, la taille et les permissions. Un tag v* sans secrets échoue.
-      # Secrets attendus (voir docs/SIGNATURE-ET-RELEASES.md) :
-      #   OCELYS_DOWNLOADER_KEYSTORE_BASE64, OCELYS_DOWNLOADER_KEYSTORE_PASSWORD,
-      #   OCELYS_DOWNLOADER_KEY_ALIAS, OCELYS_DOWNLOADER_KEY_PASSWORD
-      # Variable attendue : EXPECTED_SIGNING_CERT_SHA256 (hex, deux-points ok).
-      - name: Préparer la signature release si les secrets existent
-        env:
-          KEYSTORE_BASE64: ${{ secrets.OCELYS_DOWNLOADER_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.OCELYS_DOWNLOADER_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.OCELYS_DOWNLOADER_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.OCELYS_DOWNLOADER_KEY_PASSWORD }}
-          EXPECTED_CERT: ${{ vars.EXPECTED_SIGNING_CERT_SHA256 }}
+      # Clé de signature stable entre les builds, même mécanisme qu'Ocelys :
+      # la clé vit dans le cache Actions ; si le cache est évincé, on échoue
+      # explicitement au lieu de générer silencieusement une clé de
+      # remplacement incompatible avec l'application installée. Génération
+      # uniquement à l'amorçage (empreinte pas encore épinglée) ou en
+      # rotation volontaire via la variable ALLOW_NEW_DEBUG_KEY=true.
+      - name: Restaurer la clé de signature stable
+        id: signing-keystore
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ocelys-downloader-debug-keystore-v1
+
+      - name: Générer la clé stable (amorçage ou rotation opt-in uniquement)
+        if: >-
+          steps.signing-keystore.outputs.cache-hit != 'true' &&
+          (env.EXPECTED_SIGNING_CERT_SHA256 == '' || vars.ALLOW_NEW_DEBUG_KEY == 'true')
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            {
-              echo "OCELYS_DOWNLOADER_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore"
-              echo "HAS_RELEASE_SIGNING=true"
-            } >> "$GITHUB_ENV"
-            echo "Signature release : secrets présents."
-          else
-            echo "HAS_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
-            echo "::warning::Secrets de signature absents : APK debug de test seulement, aucune release publiable."
+          mkdir -p ~/.android
+          # JKS explicitement : Gradle attend du JKS, un keystore PKCS12
+          # restauré serait ignoré et la clé régénérée (piège vécu sur Ocelys).
+          keytool -genkeypair -v \
+            -storetype JKS \
+            -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          echo "::warning::Nouvelle clé stable générée. Épinglez son empreinte SHA-256 dans EXPECTED_SIGNING_CERT_SHA256 (android.yml) ; les APK signés par une autre clé ne s'installeront pas par-dessus."
+
+      - name: Mettre la clé stable en cache
+        if: steps.signing-keystore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ocelys-downloader-debug-keystore-v1
+
+      - name: Vérifier la clé stable restaurée
+        env:
+          CACHE_HIT: ${{ steps.signing-keystore.outputs.cache-hit }}
+          ALLOW_NEW_DEBUG_KEY: ${{ vars.ALLOW_NEW_DEBUG_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$CACHE_HIT" != "true" ] && [ -n "$EXPECTED_SIGNING_CERT_SHA256" ] && [ "$ALLOW_NEW_DEBUG_KEY" != "true" ]; then
+            echo "::error::Cache de la clé stable absent : le cache ocelys-downloader-debug-keystore-v1 a probablement été évincé. Générer une nouvelle clé rendrait l'APK incompatible avec l'application installée, donc la CI s'arrête. Rotation volontaire : variable ALLOW_NEW_DEBUG_KEY=true, désinstallation nécessaire, puis nouvelle empreinte à épingler. Voir docs/SIGNATURE-ET-RELEASES.md."
+            exit 1
           fi
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-              echo "::error::Tag de release sans secrets de signature : publication refusée. Voir docs/SIGNATURE-ET-RELEASES.md."
+          test -f ~/.android/debug.keystore
+          # Conversion PKCS12 -> JKS si nécessaire, même clé, même empreinte.
+          type="$(keytool -list -keystore ~/.android/debug.keystore -storepass android \
+            | grep -i 'Keystore type:' | head -n 1 | sed -E 's/.*:[[:space:]]*//' | tr -d '[:space:]\r')"
+          echo "Type du keystore : ${type:-inconnu}"
+          if [ "$type" != "JKS" ]; then
+            keytool -importkeystore -noprompt \
+              -srckeystore ~/.android/debug.keystore -srcstorepass android \
+              -srcalias androiddebugkey -srckeypass android \
+              -destkeystore ~/.android/debug-jks.keystore -deststoretype JKS \
+              -deststorepass android -destkeypass android -destalias androiddebugkey
+            mv ~/.android/debug-jks.keystore ~/.android/debug.keystore
+            echo "Keystore converti en JKS (même clé, même empreinte)."
+          fi
+          actual="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            | grep -E 'SHA-?256:' | head -n 1 | sed -E 's/.*SHA-?256:[[:space:]]*//' \
+            | tr -d ':[:space:]\r' | tr '[:upper:]' '[:lower:]')"
+          echo "Empreinte SHA-256 de la clé stable : ${actual:-introuvable}"
+          test -n "$actual"
+          echo "SIGNING_CERT_SHA256=$actual" >> "$GITHUB_ENV"
+          if [ -n "$EXPECTED_SIGNING_CERT_SHA256" ]; then
+            expected="$(printf '%s' "$EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+            echo "Empreinte attendue                 : $expected"
+            if [ "$actual" != "$expected" ] && [ "$ALLOW_NEW_DEBUG_KEY" != "true" ]; then
+              echo "::error::Empreinte différente de l'attendue : APK incompatible avec l'application installée, CI interrompue."
               exit 1
             fi
-            if [ -z "$EXPECTED_CERT" ]; then
-              echo "::error::Variable EXPECTED_SIGNING_CERT_SHA256 absente : publication refusée. Voir docs/SIGNATURE-ET-RELEASES.md."
-              exit 1
-            fi
+          else
+            echo "::warning::Amorçage : épinglez $actual dans EXPECTED_SIGNING_CERT_SHA256."
           fi
 
-      - name: Compiler (release R8 + debug de test)
+      - name: Compiler (release R8 signée clé stable + debug)
         env:
-          OCELYS_DOWNLOADER_KEYSTORE_PASSWORD: ${{ secrets.OCELYS_DOWNLOADER_KEYSTORE_PASSWORD }}
-          OCELYS_DOWNLOADER_KEY_ALIAS: ${{ secrets.OCELYS_DOWNLOADER_KEY_ALIAS }}
-          OCELYS_DOWNLOADER_KEY_PASSWORD: ${{ secrets.OCELYS_DOWNLOADER_KEY_PASSWORD }}
+          # Mot de passe public conventionnel de la clé de débogage Android,
+          # comme Ocelys ; la stabilité vient du cache, pas d'un secret.
+          OCELYS_DOWNLOADER_KEYSTORE_PATH: /home/runner/.android/debug.keystore
+          OCELYS_DOWNLOADER_KEYSTORE_PASSWORD: android
+          OCELYS_DOWNLOADER_KEY_ALIAS: androiddebugkey
+          OCELYS_DOWNLOADER_KEY_PASSWORD: android
         # Réessais : Maven Central limite parfois les téléchargements (429).
         # Pas de --refresh-dependencies, qui déclenche justement ces limites.
         run: |
@@ -107,8 +155,6 @@ jobs:
           done
 
       - name: Vérifier taille, permissions et signature des APK
-        env:
-          EXPECTED_CERT: ${{ vars.EXPECTED_SIGNING_CERT_SHA256 }}
         run: |
           set -euo pipefail
           aapt2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)"
@@ -118,55 +164,35 @@ jobs:
           version_name="$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | head -n 1 | cut -d'"' -f2)"
           echo "Version : $version_name"
           echo "VERSION_NAME=$version_name" >> "$GITHUB_ENV"
-
           for apk in "$release_apk" "$debug_apk"; do
             size="$(stat -c%s "$apk")"
             echo "APK $apk : $size octets (plafond $MAX_APK_BYTES)"
-            if [ "$size" -gt "$MAX_APK_BYTES" ]; then
-              echo "::error::APK $apk trop gros : $size > $MAX_APK_BYTES octets."
-              exit 1
-            fi
+            test "$size" -le "$MAX_APK_BYTES"
             perms="$("$aapt2" dump permissions "$apk" | sed -n "s/.*name='\([^']*\)'.*/\1/p" | sort)"
-            echo "Permissions de $apk :"
-            echo "$perms"
+            echo "Permissions de $apk :"; echo "$perms"
             expected_perms="$(printf 'android.permission.ACCESS_NETWORK_STATE\nandroid.permission.INTERNET')"
-            if [ "$perms" != "$expected_perms" ]; then
-              echo "::error::Permissions inattendues dans $apk."
-              exit 1
-            fi
-          done
-
-          mkdir -p dist
-          if [ "$HAS_RELEASE_SIGNING" = "true" ]; then
-            actual="$("$apksigner" verify --print-certs "$release_apk" \
+            test "$perms" = "$expected_perms"
+            cert="$("$apksigner" verify --print-certs "$apk" \
               | grep -iE 'certificate SHA-256 digest:' | head -n 1 \
               | sed -E 's/.*digest:[[:space:]]*//' \
               | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-            echo "Certificat de signature release : $actual"
-            if [ -z "$actual" ]; then
-              echo "::error::APK release non signé ou certificat illisible."
+            echo "APK $apk signé par : ${cert:-introuvable}"
+            test -n "$cert"
+            if [ "$cert" != "$SIGNING_CERT_SHA256" ]; then
+              echo "::error::APK signé par une autre clé que la clé stable restaurée : publication refusée."
               exit 1
             fi
-            if [ -n "$EXPECTED_CERT" ]; then
-              expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-              if [ "$actual" != "$expected" ]; then
-                echo "::error::Certificat différent de l'empreinte épinglée : publication refusée."
-                exit 1
-              fi
+            if [ -n "$EXPECTED_SIGNING_CERT_SHA256" ]; then
+              expected="$(printf '%s' "$EXPECTED_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+              test "$cert" = "$expected"
             fi
-            cp "$release_apk" "dist/ocelys-downloader-v${version_name}.apk"
-            echo "APK_SHA256=$(sha256sum "dist/ocelys-downloader-v${version_name}.apk" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-            echo "CERT_SHA256=$actual" >> "$GITHUB_ENV"
-            echo "ARTIFACT_NAME=ocelys-downloader-release-apk" >> "$GITHUB_ENV"
-            echo "ARTIFACT_PATH=dist/ocelys-downloader-v${version_name}.apk" >> "$GITHUB_ENV"
-          else
-            # Aucun APK release publiable : seul l'APK debug de test sort,
-            # nommé sans ambiguïté. La release non signée reste en CI.
-            cp "$debug_apk" "dist/ocelys-downloader-debug-test.apk"
-            echo "APK_SHA256=$(sha256sum dist/ocelys-downloader-debug-test.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
-            echo "ARTIFACT_NAME=ocelys-downloader-debug-test-apk" >> "$GITHUB_ENV"
-            echo "ARTIFACT_PATH=dist/ocelys-downloader-debug-test.apk" >> "$GITHUB_ENV"
-          fi
+          done
+          mkdir -p dist
+          cp "$release_apk" "dist/ocelys-downloader-v${version_name}.apk"
+          echo "APK_SHA256=$(sha256sum "dist/ocelys-downloader-v${version_name}.apk" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "CERT_SHA256=$SIGNING_CERT_SHA256" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=ocelys-downloader-release-apk" >> "$GITHUB_ENV"
+          echo "ARTIFACT_PATH=dist/ocelys-downloader-v${version_name}.apk" >> "$GITHUB_ENV"
           ls -l dist
 
       - name: Publier l'artefact unique

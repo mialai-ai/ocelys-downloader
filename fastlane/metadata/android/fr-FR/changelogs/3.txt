@@ -1,0 +1,1 @@
+Signature stable comme Ocelys : clé restaurée depuis le cache CI, empreinte vérifiée à chaque build, pré-releases Obtainium installables par-dessus. Dernière désinstallation depuis les versions de test 0.1.0 et 0.2.0, ensuite mises à jour par-dessus. Métadonnées F-Droid préparées, aucun dépôt effectué.

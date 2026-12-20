@@ -1,0 +1,1 @@
+Stable signing like Ocelys: key restored from the CI cache, fingerprint verified on every build, Obtainium pre-releases install over previous ones. One last uninstall from the 0.1.0 and 0.2.0 test builds, then updates install over. F-Droid metadata prepared, nothing submitted.

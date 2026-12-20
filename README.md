@@ -25,7 +25,7 @@ Il est aussi possible d'**importer les fichiers d'un modèle
 manuellement**, sans réseau : même vérification de taille et d'empreinte,
 fichier par fichier pour les packs.
 
-## État actuel (0.2.0)
+## État actuel (0.2.1)
 
 - Catalogue OCR Tesseract `tessdata_fast` : anglais (4 113 088 octets) et
   français (1 130 365 octets), source officielle épinglée par commit,
@@ -44,16 +44,22 @@ fichier par fichier pour les packs.
 - Côté Ocelys, la récupération des modèles par le bridge et les moteurs
   OCR/traduction restent à brancher dans le dépôt principal : cette
   extension prouve son côté du protocole, pas encore la chaîne complète
-  sur l'appareil. Aucune release signée tant que les secrets de signature
-  ne sont pas configurés : Obtainium ne trouvera donc encore rien.
+  sur l'appareil.
+- Signature stable comme Ocelys depuis 0.2.1 : clé restaurée depuis le
+  cache CI, empreinte épinglée et vérifiée, pré-releases Obtainium
+  installables par-dessus (dernière désinstallation depuis les versions
+  de test 0.1.0 et 0.2.0). Métadonnées F-Droid préparées, aucun dépôt
+  effectué.
 
 Budget taille : pack de base ≤ 100 Mo (extension ≤ 5 Mio, vérifié en CI ;
 Ocelys + moteurs ≤ 25 Mo ; OCR eng+fra ≤ 10 Mo ; traduction en→fr ≤ 40 Mo).
 
 ## Installation et mises à jour (Obtainium)
 
-Releases GitHub stables, un seul APK signé par release, nommé
-`ocelys-downloader-vX.Y.Z.apk`, tag égal à la version. Lien d'ajout
+À chaque mise à jour, l'APK des Actions est copié en pré-release
+GitHub `vX.Y.Z-test` (activer « Inclure les pre-releases » dans
+Obtainium), signé par la clé stable ; releases stables éventuelles
+avec un seul APK `ocelys-downloader-vX.Y.Z.apk`, même clé. Lien d'ajout
 Obtainium, en texte copiable :
 
 ```

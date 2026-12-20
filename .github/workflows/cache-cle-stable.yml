@@ -1,0 +1,49 @@
+# Attention : Code généré par IA
+# Garde le cache de la clé stable vivant : GitHub évince les caches non
+# utilisés depuis 7 jours. Restauration légère deux fois par semaine,
+# vérification de l'empreinte épinglée, aucune publication. Limite :
+# GitHub peut désactiver les workflows planifiés après une longue
+# inactivité du dépôt ; si le cache disparaît malgré tout, la CI échoue
+# explicitement au lieu de régénérer une clé en silence.
+name: Garder la clé stable en cache
+
+on:
+  schedule:
+    - cron: "17 4 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le code (empreinte épinglée)
+        uses: actions/checkout@v4
+
+      - name: Restaurer la clé stable
+        id: signing-keystore
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ocelys-downloader-debug-keystore-v1
+
+      - name: Vérifier la clé et son empreinte
+        env:
+          CACHE_HIT: ${{ steps.signing-keystore.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          if [ "$CACHE_HIT" != "true" ]; then
+            echo "::error::Cache de la clé stable absent : voir docs/SIGNATURE-ET-RELEASES.md, aucune régénération silencieuse."
+            exit 1
+          fi
+          expected="$(grep -oP 'EXPECTED_SIGNING_CERT_SHA256: "\K[^"]*' .github/workflows/android.yml | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          actual="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+            | grep -E 'SHA-?256:' | head -n 1 | sed -E 's/.*SHA-?256:[[:space:]]*//' \
+            | tr -d ':[:space:]\r' | tr '[:upper:]' '[:lower:]')"
+          echo "Empreinte de la clé stable : ${actual:-introuvable}"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          echo "Cache vivant, empreinte conforme."

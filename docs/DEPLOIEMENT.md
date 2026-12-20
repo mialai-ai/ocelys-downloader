@@ -19,15 +19,19 @@ Attention : Code généré par IA
   application manuelle : `v0.1.0-test` recopiant l'APK du run CI
   50609198757, taille et SHA-256 revérifiés avant publication.
   La pré-release ne brûle jamais le tag stable `v<version>`, réservé à
-  la release signée, et ses notes disent la signature debug éphémère et
-  la désinstallation requise avant cette release.
+  la release stable. Depuis 0.2.1, son APK est signé par la **clé
+  stable du cache CI, comme Ocelys** (empreinte épinglée et vérifiée),
+  installation par-dessus ; plus aucun APK debug éphémère en
+  pré-release (0.1.0-test et 0.2.0-test, signées éphémère, exigent une
+  dernière désinstallation). Voir SIGNATURE-ET-RELEASES.md.
 - Tag `vX.Y.Z` exactement égal à `versionName`, `versionCode` croissant.
 - Notes de version en français générées par la CI : taille de l'APK,
   SHA-256 de l'APK, empreinte SHA-256 du certificat de signature.
-- Même clé de signature à chaque version, restaurée depuis les secrets du
-  dépôt et vérifiée contre l'empreinte épinglée avant publication
-  (voir SIGNATURE-ET-RELEASES.md). Sans secrets, aucune release n'est
-  publiée : seulement un artefact debug de test clairement nommé.
+- Même clé de signature à chaque version, restaurée depuis le cache CI
+  comme Ocelys et vérifiée contre l'empreinte épinglée avant
+  publication (voir SIGNATURE-ET-RELEASES.md). Cache absent ou
+  empreinte différente : échec explicite, jamais de régénération
+  silencieuse.
 - Lien d'ajout, format vérifié dans la documentation Obtainium
   (`obtainium://add/<url>` pré-remplit l'écran d'ajout), en texte copiable :
 
@@ -66,9 +70,10 @@ une évaluation, pas une promesse d'acceptation.
   GitHub, service non libre, même si les données sont libres : un
   relecteur peut quand même apposer l'étiquette).
 - Métadonnées fastlane prêtes dans le dépôt (fr-FR et en-US : titre,
-  descriptions, changelog par `versionCode`). Restent à produire sur
-  l'appareil : captures d'écran et icône PNG 512×512 exportée depuis le
-  vectoriel du dépôt.
+  descriptions, changelogs par `versionCode`, icône PNG 512×512 dérivée
+  du vectoriel réel, image de présentation, capture réelle recadrée).
+  Brouillon fdroiddata non soumis dans `docs/fdroiddata-dev.miai.ocelys.downloader.yml`,
+  procédure et captures restantes dans `docs/FDROID.md`.
 
 ### Les risques réels
 
@@ -80,7 +85,7 @@ une évaluation, pas une promesse d'acceptation.
 2. **Maturité** : projet tout neuf, historique court, maintenance à
    prouver. F-Droid regarde l'activité et la pérennité.
 3. **Anti-feature possible** *Non-Free Network Services* à cause du
-   téléchargement par défaut depuis GitHub et Mozilla,
+   téléchargement par défaut depuis GitHub (raw) et Google Cloud Storage (Mozilla),
    malgré l'import manuel. Une URL miroir configurable serait une parade
    supplémentaire, au prix d'affaiblir l'épinglage de l'hôte ; l'empreinte
    épinglée continuerait de garantir l'intégrité. À décider seulement si
@@ -95,12 +100,14 @@ une évaluation, pas une promesse d'acceptation.
 
 ### Ce qui resterait côté Miai, le jour venu
 
-- Décider du moment : probablement après une première release stable,
-  des captures réelles, et idéalement quand Ocelys lui-même est
-  présentable à F-Droid.
+- Décider du moment : Miai a demandé le 2026-12-20 de préparer les
+  métadonnées dès maintenant et de déposer quand ce sera stable ;
+  probablement après une période de stabilité, et idéalement quand
+  Ocelys lui-même est présentable à F-Droid.
 - Compte GitLab et merge request sur `fdroiddata` (ou demande
   d'inclusion), réponses aux relecteurs, éventuelle attente de maturité.
-- Captures d'écran sur l'appareil et icône PNG.
+- Captures propres de la version stable sur l'appareil (liste précise
+  dans `docs/FDROID.md`).
 
 ### Préparé dès maintenant dans ce dépôt
 

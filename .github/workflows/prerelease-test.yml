@@ -2,15 +2,19 @@
 # Règle permanente de Miai (2026-12-20) : à chaque mise à jour, copier
 # l'APK des Actions dans une release GitHub en PRÉ-RELEASE, sauf
 # contre-indication de sa part, pour qu'Obtainium (pré-releases incluses)
-# le trouve. Ce workflow est réutilisable : après chaque Android CI verte
-# sur main, il récupère l'artefact debug de test de ce run, vérifie
-# taille et SHA-256, puis crée la pré-release v<version>-test ciblant le
-# commit du run, avec l'APK en asset unique clairement nommé test.
-# Il ne brûle jamais le tag stable v<version>, réservé à la release
-# signée (secrets de signature, voir docs/SIGNATURE-ET-RELEASES.md).
-# Idempotent par version : si v<version>-test existe déjà, il vérifie
-# l'asset et ne recrée rien ; une nouvelle maj doit incrémenter la version.
-name: Pré-release de test Obtainium
+# le trouve.
+#
+# Signature stable obligatoire : la pré-release contient l'APK RELEASE
+# signé par la clé stable restaurée depuis le cache CI, comme Ocelys, jamais un APK
+# debug éphémère (signature différente à chaque run, mise à jour par-dessus
+# impossible, constaté par Miai sur 0.2.0-test par-dessus 0.1.0). Si les
+# secrets ou la variable d'empreinte manquent, ce workflow s'arrête
+# proprement en le disant et ne publie rien.
+# Il ne brûle jamais le tag stable v<version>, réservé à la release stable.
+# Idempotent par version : si v<version>-test existe déjà avec le même
+# asset, il vérifie et ne recrée rien ; une nouvelle maj incrémente la
+# version.
+name: Pré-release Obtainium signée
 
 on:
   workflow_run:
@@ -20,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Run Android CI dont recopier l'artefact"
+        description: "Run Android CI dont recopier l'APK release signé"
         required: true
         type: string
 
@@ -33,9 +37,12 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - name: Identifier le run, le commit et la version
+      # Porte signature : l'empreinte épinglée est lue dans android.yml au
+      # commit du run (source unique). Vide = amorçage pas encore épinglé :
+      # arrêt propre sans publication, jamais d'APK debug éphémère.
+      - name: Identifier le run et l'empreinte épinglée
         id: meta
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,29 +61,57 @@ jobs:
             run_id="$WORKFLOW_RUN_ID"
             sha="$WORKFLOW_RUN_SHA"
           fi
-          # versionName lu dans le code du commit exact du run.
-          version="$(gh api "repos/mialai-ai/ocelys-downloader/contents/app/build.gradle.kts?ref=$sha" \
-            --jq .content | base64 -d | grep -oP 'versionName = "\K[^"]+' | head -n 1)"
+          build_gradle="$(gh api "repos/mialai-ai/ocelys-downloader/contents/app/build.gradle.kts?ref=$sha" --jq .content | base64 -d)"
+          version="$(printf '%s' "$build_gradle" | grep -oP 'versionName = "\K[^"]+' | head -n 1)"
+          workflow="$(gh api "repos/mialai-ai/ocelys-downloader/contents/.github/workflows/android.yml?ref=$sha" --jq .content | base64 -d)"
+          expected="$(printf '%s' "$workflow" | grep -oP 'EXPECTED_SIGNING_CERT_SHA256: "\K[^"]*' | head -n 1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
           test -n "$version"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Run $run_id, commit $sha, version $version"
+          echo "expected_cert=$expected" >> "$GITHUB_OUTPUT"
+          if [ -z "$expected" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Empreinte de la clé stable pas encore épinglée dans android.yml (amorçage) : aucune pré-release publiée."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Run $run_id, commit $sha, version $version, empreinte épinglée présente."
+          fi
 
-      - name: Récupérer l'artefact APK du run
+      # Artefact release signé uniquement. S'il est absent (run produit
+      # avant la configuration des secrets), arrêt propre sans publication.
+      - name: Récupérer l'artefact APK release signé du run
+        if: steps.meta.outputs.configured == 'true'
+        id: artifact
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
         run: |
           set -euo pipefail
           mkdir -p artifact
-          gh run download "${{ steps.meta.outputs.run_id }}" \
-            --repo mialai-ai/ocelys-downloader \
-            --name ocelys-downloader-debug-test-apk \
-            --dir artifact
+          if ! gh run download "$RUN_ID" \
+              --repo mialai-ai/ocelys-downloader \
+              --name ocelys-downloader-release-apk \
+              --dir artifact; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Artefact ocelys-downloader-release-apk absent du run $RUN_ID (run produit avant la clé stable) : aucune pré-release publiée. Relancer la CI, avec une nouvelle version si besoin."
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
           find artifact -type f -print
 
-      - name: Vérifier l'APK et le renommer en test
+      - name: Installer le SDK Android (apksigner)
+        if: steps.artifact.outputs.present == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Vérifier l'APK signé et son certificat épinglé
+        if: steps.artifact.outputs.present == 'true'
         id: apk
+        env:
+          EXPECTED_CERT: ${{ steps.meta.outputs.expected_cert }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
           count="$(find artifact -name '*.apk' -type f | wc -l)"
@@ -85,14 +120,26 @@ jobs:
           size="$(stat -c%s "$apk")"
           test "$size" -le 5242880
           sha256="$(sha256sum "$apk" | cut -d' ' -f1)"
-          name="ocelys-downloader-v${{ steps.meta.outputs.version }}-test.apk"
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          cert="$("$apksigner" verify --print-certs "$apk" \
+            | grep -iE 'certificate SHA-256 digest:' | head -n 1 \
+            | sed -E 's/.*digest:[[:space:]]*//' \
+            | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          expected="$(printf '%s' "$EXPECTED_CERT" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if [ -z "$cert" ] || [ "$cert" != "$expected" ]; then
+            echo "::error::Certificat de l'APK différent de l'empreinte épinglée : pré-release refusée."
+            exit 1
+          fi
+          name="ocelys-downloader-v${VERSION}-test.apk"
           cp "$apk" "$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
-          echo "$name : $size octets, SHA-256 $sha256"
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
+          echo "$name : $size octets, SHA-256 $sha256, certificat épinglé vérifié"
 
-      - name: Créer la pré-release de test (ou vérifier l'existante)
+      - name: Créer la pré-release signée (ou vérifier l'existante)
+        if: steps.artifact.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.meta.outputs.version }}
@@ -101,6 +148,7 @@ jobs:
           APK_NAME: ${{ steps.apk.outputs.name }}
           APK_SIZE: ${{ steps.apk.outputs.size }}
           APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          CERT_SHA256: ${{ steps.apk.outputs.cert }}
         run: |
           set -euo pipefail
           tag="v${VERSION}-test"
@@ -112,11 +160,17 @@ jobs:
           pre-releases »). Règle du projet : chaque mise à jour copie
           l'APK des Actions en pré-release, sauf contre-indication.
 
-          - APK de test signé par une clé **debug éphémère de CI** :
-            il faudra le **désinstaller avant la première release
-            signée** (réglages et modèles téléchargés perdus).
+          - APK release signé par la **clé stable du projet**,
+            certificat vérifié en CI : installation **par-dessus** les
+            pré-releases signées précédentes, réglages et modèles
+            conservés.
+          - Transition unique : les anciennes pré-releases 0.1.0-test et
+            0.2.0-test étaient signées par une clé debug éphémère ; si
+            l'une d'elles est installée, la désinstaller une fois avant
+            cette version (réglages et modèles à retélécharger).
           - Taille : ${APK_SIZE} octets.
-          - SHA-256 : \`${APK_SHA256}\`
+          - SHA-256 de l'APK : \`${APK_SHA256}\`
+          - SHA-256 du certificat de signature : \`${CERT_SHA256}\`
           - Permissions : INTERNET et ACCESS_NETWORK_STATE seulement,
             vérifiées en CI sur l'APK produit.
           - Run CI source : https://github.com/mialai-ai/ocelys-downloader/actions/runs/${RUN_ID}
@@ -132,7 +186,10 @@ jobs:
             echo "Pré-release $tag déjà présente : vérification de l'asset."
             existing_size="$(gh release view "$tag" --repo mialai-ai/ocelys-downloader \
               --json assets --jq ".assets[] | select(.name == \"$APK_NAME\") | .size")"
-            test "$existing_size" = "$APK_SIZE"
+            if [ "$existing_size" != "$APK_SIZE" ]; then
+              echo "::error::Pré-release $tag existante avec un asset différent (ancienne signature debug ?) : incrémenter la version pour publier la pré-release signée."
+              exit 1
+            fi
           else
             gh release create "$tag" "$APK_NAME" \
               --repo mialai-ai/ocelys-downloader \
@@ -143,6 +200,7 @@ jobs:
           fi
 
       - name: Vérifier la pré-release publiée
+        if: steps.artifact.outputs.present == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.meta.outputs.version }}
