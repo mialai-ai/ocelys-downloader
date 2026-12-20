@@ -1,0 +1,1 @@
+New logo closer to Ocelys: Pulsar pill, cyan-violet orbit and satellite on a black background, with a discreet download arrow to tell the two apps apart. Stable signing unchanged, installs over 0.2.1, models and settings kept.

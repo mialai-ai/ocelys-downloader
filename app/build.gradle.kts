@@ -33,8 +33,8 @@ android {
         applicationId = "dev.miai.ocelys.downloader"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 4
+        versionName = "0.2.2"
         buildConfigField("String", "OCELYS_PACKAGE", "\"dev.miai.orbittouch\"")
         buildConfigField("String", "OCELYS_CERT_SHA256", "\"$ocelysCertSha256\"")
     }

@@ -4,7 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Fond noir pur OLED, comme Ocelys -->
     <path
-        android:fillColor="#5B5BD6"
+        android:fillColor="#000000"
         android:pathData="M0,0 h108 v108 h-108 z" />
 </vector>
