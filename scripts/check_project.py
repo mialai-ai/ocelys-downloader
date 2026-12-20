@@ -50,10 +50,14 @@ check(app.get(f"{ANDROID}usesCleartextTraffic") == "false", "Trafic en clair non
 check(app.get(f"{ANDROID}allowBackup") == "false", "Sauvegarde non désactivée")
 
 catalog = (ROOT / "app/src/main/java/dev/miai/ocelys/downloader/Catalog.kt").read_text()
-shas = re.findall(r'sha256 = "([0-9a-f]{64})"', catalog)
-check(len(shas) >= 2, "Catalogue : empreintes SHA-256 épinglées manquantes")
+shas = re.findall(r'(?:downloadSha256|installedSha256) = "([0-9a-f]{64})"', catalog)
+check(len(shas) >= 10, "Catalogue : empreintes SHA-256 épinglées manquantes")
 check("https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/" in catalog,
       "Catalogue : source Tesseract officielle absente")
+check("https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data" in catalog,
+      "Catalogue : source Mozilla officielle absente")
+check("translation-en-fr" in catalog and "MPL-2.0" in catalog,
+      "Catalogue : pack traduction en→fr MPL-2.0 absent")
 check("http://" not in catalog, "Catalogue : URL non HTTPS")
 
 build = (ROOT / "app/build.gradle.kts").read_text()

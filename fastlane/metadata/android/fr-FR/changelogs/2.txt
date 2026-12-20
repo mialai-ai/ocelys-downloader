@@ -1,0 +1,1 @@
+Catalogue traduction Bergamot anglais → français (Firefox Translations de Mozilla, MPL-2.0) : pack de 3 fichiers vérifiés, téléchargement et import tout-ou-rien, bridge par fichier de pack. Le moteur de traduction côté Ocelys arrive ensuite.

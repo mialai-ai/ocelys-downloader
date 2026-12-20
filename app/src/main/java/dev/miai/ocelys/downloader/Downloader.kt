@@ -4,24 +4,27 @@ package dev.miai.ocelys.downloader
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * Téléchargement d'un modèle, uniquement sur appui explicite de l'utilisateur.
+ * Téléchargement d'un modèle ou d'un pack, uniquement sur appui explicite.
  *
- * Garde-fous : HTTPS seulement, hôte épinglé, aucune redirection suivie,
- * taille exacte imposée pendant la lecture, empreinte SHA-256 vérifiée avant
- * installation atomique, annulation possible à tout moment. Aucun service,
- * aucun arrière-plan : si l'écran se ferme, le téléchargement s'arrête.
+ * Garde-fous : HTTPS seulement, hôtes épinglés, aucune redirection suivie,
+ * taille exacte et empreinte SHA-256 vérifiées pour chaque fichier
+ * (compressé puis décompressé pour les packs gzip), bascule tout-ou-rien
+ * une fois le pack entier vérifié, annulation possible à tout moment.
+ * Aucun service, aucun arrière-plan : si l'écran se ferme, le
+ * téléchargement s'arrête et la préparation est supprimée.
  */
 object Downloader {
 
-    private const val ALLOWED_HOST = "raw.githubusercontent.com"
+    private val ALLOWED_HOSTS = setOf(
+        "raw.githubusercontent.com",
+        "storage.googleapis.com"
+    )
 
     fun hasConnection(context: Context): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -31,9 +34,10 @@ object Downloader {
     }
 
     /**
-     * Télécharge et installe [model]. À appeler depuis un fil d'arrière-plan.
-     * Lève [IOException] avec un message en français en cas d'échec ; dans ce
-     * cas aucun fichier partiel n'est conservé comme modèle installé.
+     * Télécharge et installe [model] (tous ses fichiers). À appeler depuis
+     * un fil d'arrière-plan. Lève [IOException] avec un message en français
+     * en cas d'échec ; dans ce cas l'installation précédente reste intacte
+     * et aucun partiel n'est conservé.
      */
     fun download(
         context: Context,
@@ -41,14 +45,41 @@ object Downloader {
         cancelled: AtomicBoolean,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit
     ) {
-        val url = URL(model.url)
-        require(url.protocol == "https" && url.host == ALLOWED_HOST) {
-            "Source de modèle refusée : ${model.url}"
+        val total = model.downloadSizeBytes
+        var completedBefore = 0L
+        var lastReported = 0L
+        try {
+            ModelStore.cleanupParts(context, model)
+            for (file in model.files) {
+                if (cancelled.get()) throw IOException("Téléchargement annulé.")
+                downloadFile(context, file, cancelled) { fileBytes ->
+                    val downloaded = completedBefore + fileBytes
+                    if (downloaded - lastReported >= 128 * 1024 || downloaded == total) {
+                        lastReported = downloaded
+                        onProgress(downloaded, total)
+                    }
+                }
+                completedBefore += file.downloadSizeBytes
+                onProgress(completedBefore, total)
+            }
+            ModelStore.commitParts(context, model)
+        } catch (error: Exception) {
+            ModelStore.cleanupParts(context, model)
+            if (error is IOException) throw error
+            throw IOException("Échec du téléchargement : ${error.message ?: "erreur inconnue"}")
         }
-        val part = ModelStore.partFileFor(context, model)
-        val target = ModelStore.fileFor(context, model)
-        if (part.exists()) part.delete()
+    }
 
+    private fun downloadFile(
+        context: Context,
+        file: ModelFile,
+        cancelled: AtomicBoolean,
+        onBytes: (Long) -> Unit
+    ) {
+        val url = URL(file.url)
+        require(url.protocol == "https" && url.host in ALLOWED_HOSTS) {
+            "Source de modèle refusée : ${file.url}"
+        }
         var connection: HttpsURLConnection? = null
         try {
             connection = (url.openConnection() as HttpsURLConnection).apply {
@@ -62,61 +93,16 @@ object Downloader {
                 throw IOException("Le serveur a répondu $code. Réessaie plus tard.")
             }
             val announced = connection.contentLengthLong
-            if (announced != -1L && announced != model.sizeBytes) {
+            if (announced != -1L && announced != file.downloadSizeBytes) {
                 throw IOException(
-                    "Taille annoncée inattendue ($announced octets, " +
-                        "${model.sizeBytes} attendus). Téléchargement refusé."
+                    "Taille annoncée inattendue pour ${file.fileName} " +
+                        "($announced octets, ${file.downloadSizeBytes} attendus). " +
+                        "Téléchargement refusé."
                 )
             }
-            val digest = MessageDigest.getInstance("SHA-256")
-            var downloaded = 0L
-            var lastReported = 0L
             connection.inputStream.use { input ->
-                FileOutputStream(part).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        if (cancelled.get()) throw IOException("Téléchargement annulé.")
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        downloaded += read
-                        if (downloaded > model.sizeBytes) {
-                            throw IOException(
-                                "Le fichier reçu dépasse la taille attendue. " +
-                                    "Téléchargement refusé."
-                            )
-                        }
-                        digest.update(buffer, 0, read)
-                        output.write(buffer, 0, read)
-                        if (downloaded - lastReported >= 128 * 1024) {
-                            lastReported = downloaded
-                            onProgress(downloaded, model.sizeBytes)
-                        }
-                    }
-                    output.fd.sync()
-                }
+                ModelStore.stageFromStream(context, file, input, cancelled, onBytes)
             }
-            onProgress(downloaded, model.sizeBytes)
-            if (downloaded != model.sizeBytes) {
-                throw IOException(
-                    "Téléchargement incomplet ($downloaded octets sur " +
-                        "${model.sizeBytes}). Rien n'a été installé."
-                )
-            }
-            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            if (actualSha != model.sha256) {
-                throw IOException(
-                    "Empreinte du fichier différente de celle attendue. " +
-                        "Fichier refusé et supprimé."
-                )
-            }
-            if (target.exists()) target.delete()
-            if (!part.renameTo(target)) {
-                throw IOException("Impossible d'installer le modèle téléchargé.")
-            }
-        } catch (error: Exception) {
-            if (part.exists()) part.delete()
-            if (error is IOException) throw error
-            throw IOException("Échec du téléchargement : ${error.message ?: "erreur inconnue"}")
         } finally {
             connection?.disconnect()
         }

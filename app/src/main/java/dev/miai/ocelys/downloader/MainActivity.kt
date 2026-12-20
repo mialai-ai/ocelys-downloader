@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private val cancelled = AtomicBoolean(false)
     private var downloadingId: String? = null
     private var pendingImport: ModelInfo? = null
+    private var pendingImportIndex: Int = 0
 
     private lateinit var root: LinearLayout
     private lateinit var statusView: TextView
@@ -168,15 +169,6 @@ class MainActivity : Activity() {
         for (model in Catalog.models) {
             root.addView(modelCard(model))
         }
-        root.addView(
-            text(
-                "Traduction anglais → français (Bergamot/Marian) : pas encore " +
-                    "au catalogue. Elle arrivera seulement avec une source, une " +
-                    "taille et une empreinte vérifiées, comme les modèles OCR.",
-                14f, muted = true
-            ).apply { setPadding(0, 0, 0, dp(20)) }
-        )
-
         // Apparence
         val appearanceCard = card()
         appearanceCard.addView(text("Apparence", 20f, bold = true))
@@ -200,8 +192,11 @@ class MainActivity : Activity() {
             text(
                 "Version ${BuildConfig.VERSION_NAME}\n\n" +
                     "Modèles OCR : Tesseract (tessdata_fast), licence Apache-2.0, " +
-                    "téléchargés depuis le dépôt officiel tesseract-ocr, " +
-                    "empreinte SHA-256 épinglée et vérifiée avant installation.\n\n" +
+                    "téléchargés depuis le dépôt officiel tesseract-ocr.\n\n" +
+                    "Modèle de traduction : Firefox Translations de Mozilla, " +
+                    "moteur Bergamot/Marian, licence MPL-2.0, téléchargé depuis " +
+                    "le registre officiel Mozilla. Empreintes SHA-256 épinglées " +
+                    "et vérifiées avant installation, pack tout-ou-rien.\n\n" +
                     "Aucun suivi, aucune publicité, aucun envoi de données. " +
                     "Le réseau ne sert qu'au téléchargement que tu déclenches.\n\n" +
                     "Après le transfert vers Ocelys, tu peux supprimer ici la " +
@@ -223,8 +218,10 @@ class MainActivity : Activity() {
         card.addView(text(model.displayName, 19f, bold = true))
         card.addView(
             text(
-                "${formatSize(model.sizeBytes)} · ${model.license}\n" +
-                    "Source : ${model.sourceName}",
+                "${formatSize(model.downloadSizeBytes)} à télécharger, " +
+                    "${formatSize(model.sizeBytes)} installé" +
+                    (if (model.fileCount > 1) " (${model.fileCount} fichiers)" else "") +
+                    " · ${model.license}\nSource : ${model.sourceName}",
                 14f, muted = true
             ).apply { setPadding(0, dp(4), 0, dp(8)) }
         )
@@ -315,7 +312,21 @@ class MainActivity : Activity() {
     }
 
     private fun startImport(model: ModelInfo) {
+        // Pack multi-fichiers : un sélecteur par fichier, dans l'ordre du
+        // catalogue, bascule seulement quand tout le pack est vérifié.
+        ModelStore.cleanupParts(this, model)
         pendingImport = model
+        pendingImportIndex = 0
+        pickImportFile(model)
+    }
+
+    private fun pickImportFile(model: ModelInfo) {
+        val file = model.files[pendingImportIndex]
+        val suffix = if (file.gzip) " (.gz)" else ""
+        showStatus(
+            "Choisis le fichier ${pendingImportIndex + 1}/${model.fileCount} " +
+                "de ${model.displayName} : ${file.fileName}$suffix"
+        )
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -327,22 +338,48 @@ class MainActivity : Activity() {
     @Deprecated("Framework sans AndroidX : résultat géré ici, volontairement.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        val model = pendingImport
-        pendingImport = null
-        if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK || model == null) return
-        val uri: Uri = data?.data ?: return
-        showStatus("Import et vérification de ${model.displayName}…")
+        val model = pendingImport ?: return
+        if (requestCode != REQUEST_IMPORT) return
+        if (resultCode != RESULT_OK) {
+            pendingImport = null
+            ModelStore.cleanupParts(this, model)
+            showStatus("Import annulé, rien n'a été installé.")
+            refreshAll()
+            return
+        }
+        val uri: Uri = data?.data ?: run {
+            pendingImport = null
+            ModelStore.cleanupParts(this, model)
+            showStatus("Import annulé, rien n'a été installé.")
+            return
+        }
+        val file = model.files[pendingImportIndex]
+        showStatus("Import et vérification de ${file.fileName}…")
         thread(name = "ocelys-import") {
             try {
                 val input = contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("Fichier illisible.")
-                input.use { ModelStore.importFrom(this, model, it) }
+                input.use { ModelStore.stageFromStream(this, file, it) }
                 runOnUiThread {
-                    showStatus("${model.displayName} importé et empreinte vérifiée.")
-                    refreshAll()
+                    pendingImportIndex++
+                    if (pendingImportIndex < model.fileCount) {
+                        pickImportFile(model)
+                    } else {
+                        pendingImport = null
+                        try {
+                            ModelStore.commitParts(this, model)
+                            showStatus("${model.displayName} importé et empreintes vérifiées.")
+                        } catch (error: Exception) {
+                            ModelStore.cleanupParts(this, model)
+                            showStatus(error.message ?: "Échec de l'import.")
+                        }
+                        refreshAll()
+                    }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
+                    pendingImport = null
+                    ModelStore.cleanupParts(this, model)
                     showStatus(error.message ?: "Échec de l'import.")
                     refreshAll()
                 }

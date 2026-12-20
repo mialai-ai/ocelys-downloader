@@ -14,12 +14,17 @@ ci-dessous. Son code est sous GPL-3.0 (voir LICENSE).
   SHA-256 vérifiées avant installation. Aucun modèle n'est embarqué dans
   l'APK.
 
-## À venir, quand la traduction arrivera
+## Modèles de traduction téléchargés (données, pas du code)
 
-- **Bergamot / Marian** et modèles **Firefox Translations** de Mozilla,
-  licence **MPL-2.0** : mêmes règles (source officielle épinglée, taille,
-  licence et empreinte affichées avant téléchargement, vérification avant
-  installation). Rien n'est encore téléchargé de ce côté.
+- **Firefox Translations** de **Mozilla**, moteur **Bergamot / Marian**,
+  licence **MPL-2.0** : les modèles sont distribués sous MPL-2.0 par le
+  projet mozilla/translations. Le pack anglais → français (modèle,
+  vocabulaire SentencePiece, lexique court) est téléchargé sur appui
+  explicite depuis le registre officiel Mozilla (bucket public Google
+  Cloud Storage du projet), dossier d'exécution épinglé, tailles et
+  empreintes SHA-256 compressées et décompressées vérifiées avant
+  installation tout-ou-rien. Aucun modèle n'est embarqué dans l'APK, et
+  aucun moteur de traduction n'est inclus dans cette extension.
 
 ## Inspiration du bridge
 

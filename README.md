@@ -21,24 +21,31 @@ explicite. Aucun service permanent, aucun sondage, aucun suivi, aucune
 publicité. Permissions Android : `INTERNET` et `ACCESS_NETWORK_STATE`,
 rien d'autre — la CI le vérifie sur l'APK produit.
 
-Il est aussi possible d'**importer un fichier modèle manuellement**, sans
-réseau : même vérification de taille et d'empreinte.
+Il est aussi possible d'**importer les fichiers d'un modèle
+manuellement**, sans réseau : même vérification de taille et d'empreinte,
+fichier par fichier pour les packs.
 
-## État actuel (0.1.0)
+## État actuel (0.2.0)
 
 - Catalogue OCR Tesseract `tessdata_fast` : anglais (4 113 088 octets) et
   français (1 130 365 octets), source officielle épinglée par commit,
   empreintes SHA-256 vérifiées depuis la source le 2026-12-20.
-- Téléchargement HTTPS annulable avec progression, stockage privé,
-  suppression, import manuel vérifié.
+- Catalogue traduction Bergamot anglais → français (Firefox Translations
+  de Mozilla, MPL-2.0) : pack de 3 fichiers gzip depuis le registre
+  officiel Mozilla, dossier d'exécution épinglé, 25 752 472 octets à
+  télécharger, 36 749 127 octets installés, empreintes compressées et
+  décompressées vérifiées depuis les fichiers réels le 2026-12-20.
+- Téléchargement HTTPS annulable avec progression, pack tout-ou-rien,
+  stockage privé, suppression, import manuel vérifié fichier par fichier.
 - Bridge `ContentProvider` lecture seule : opt-in désactivé par défaut,
   appelant refusé sauf Ocelys (package `dev.miai.orbittouch` + certificat
-  épinglé). Protocole complet : [docs/BRIDGE.md](docs/BRIDGE.md).
-- Pas encore au catalogue : traduction Bergamot/Marian anglais → français.
-  Elle n'arrivera qu'avec source, taille et empreinte vérifiées.
-- Côté Ocelys, la récupération des modèles par le bridge reste à brancher
-  dans le dépôt principal : cette extension prouve son côté du protocole,
-  pas encore la chaîne complète sur l'appareil.
+  épinglé), catalogue et flux par fichier de pack.
+  Protocole complet : [docs/BRIDGE.md](docs/BRIDGE.md).
+- Côté Ocelys, la récupération des modèles par le bridge et les moteurs
+  OCR/traduction restent à brancher dans le dépôt principal : cette
+  extension prouve son côté du protocole, pas encore la chaîne complète
+  sur l'appareil. Aucune release signée tant que les secrets de signature
+  ne sont pas configurés : Obtainium ne trouvera donc encore rien.
 
 Budget taille : pack de base ≤ 100 Mo (extension ≤ 5 Mio, vérifié en CI ;
 Ocelys + moteurs ≤ 25 Mo ; OCR eng+fra ≤ 10 Mo ; traduction en→fr ≤ 40 Mo).
@@ -64,6 +71,6 @@ Signature et publication d'une release : [docs/SIGNATURE-ET-RELEASES.md](docs/SI
 Code sous licence **GPL-3.0** (voir [LICENSE](LICENSE)), par cohérence
 avec Ocelys. Modèles et crédits tiers : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 (Tesseract et `tessdata_fast`, Apache-2.0 ; Bergamot/Marian et modèles
-Mozilla, MPL-2.0, quand la traduction arrivera).
+Firefox Translations de Mozilla, MPL-2.0).
 
 Projet indépendant, non affilié à Tesseract, Mozilla ni Breezy Weather.

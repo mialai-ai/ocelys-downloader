@@ -1,0 +1,1 @@
+English → French Bergamot translation catalog (Mozilla Firefox Translations, MPL-2.0): verified 3-file pack, all-or-nothing download and import, per-file bridge. The translation engine on the Ocelys side comes next.
