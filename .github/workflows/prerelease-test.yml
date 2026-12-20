@@ -1,13 +1,12 @@
 # Attention : Code généré par IA
-# Règle permanente de Miai (2026-12-20) : à chaque mise à jour, copier
-# l'APK des Actions dans une release GitHub en PRÉ-RELEASE, sauf
-# contre-indication de sa part, pour qu'Obtainium (pré-releases incluses)
-# le trouve.
+# À chaque mise à jour, copier l'APK des Actions dans une release
+# GitHub en PRÉ-RELEASE, pour qu'Obtainium (pré-releases incluses)
+# le trouve. Processus : docs/REGLES-DU-PROJET.md.
 #
 # Signature stable obligatoire : la pré-release contient l'APK RELEASE
 # signé par la clé stable restaurée depuis le cache CI, comme Ocelys, jamais un APK
 # debug éphémère (signature différente à chaque run, mise à jour par-dessus
-# impossible, constaté par Miai sur 0.2.0-test par-dessus 0.1.0). Si les
+# impossible, comme sur 0.2.0-test par-dessus 0.1.0). Si les
 # secrets ou la variable d'empreinte manquent, ce workflow s'arrête
 # proprement en le disant et ne publie rien.
 # Il ne brûle jamais le tag stable v<version>, réservé à la release stable.
@@ -157,8 +156,7 @@ jobs:
 
           Version de **test** d'Ocelys Downloader ${VERSION}, publiée en
           pré-release pour Obtainium (activer « Inclure les
-          pre-releases »). Règle du projet : chaque mise à jour copie
-          l'APK des Actions en pré-release, sauf contre-indication.
+          pre-releases »).
 
           - APK release signé par la **clé stable du projet**,
             certificat vérifié en CI : installation **par-dessus** les

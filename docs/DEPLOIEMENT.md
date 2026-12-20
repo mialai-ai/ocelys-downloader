@@ -6,16 +6,11 @@ Attention : Code généré par IA
 
 - Release GitHub **stable**, un seul APK signé nommé
   `ocelys-downloader-vX.Y.Z.apk`, aucun APK debug dans la release stable.
-- **Règle permanente de Miai (2026-12-20)** : « à chaque maj, copie
-  l'apk des actions dans un release, qui doit être un pré-release, sauf
-  contre indication ». Donc à **chaque livraison** : pré-release GitHub
-  `v<version>-test` avec l'APK des Actions en asset unique
-  `ocelys-downloader-v<version>-test.apk`, notes de version en français
-  et lien de la pré-release en texte brut copiable dans le rapport de
-  livraison. Précision de Miai (2026-12-20) : pas besoin de lui
-  redonner le lien `obtainium://add/...` à chaque livraison ; ce lien
-  ne se donne que lorsqu'il le demande ou pour un nouveau dépôt. Le
-  workflow réutilisable
+- À **chaque mise à jour** : pré-release GitHub `v<version>-test` avec
+  l'APK des Actions en asset unique
+  `ocelys-downloader-v<version>-test.apk` et notes de version en
+  français (processus décrit dans
+  [REGLES-DU-PROJET.md](REGLES-DU-PROJET.md)). Le workflow réutilisable
   `.github/workflows/prerelease-test.yml` le fait automatiquement après
   chaque Android CI verte sur `main` (taille et SHA-256 calculés et
   publiés dans les notes, commit cible = commit du run) ; première
@@ -47,7 +42,7 @@ https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/
 
 ## F-Droid : verdict incertain, pas improbable
 
-Rien n'est soumis à F-Droid sans accord explicite de Miai. Ce qui suit est
+Aucune soumission F-Droid n'a été faite à ce jour. Ce qui suit est
 une évaluation, pas une promesse d'acceptation.
 
 ### Ce qui joue en notre faveur
@@ -101,14 +96,14 @@ une évaluation, pas une promesse d'acceptation.
    développeur publié dans les releases GitHub supprimerait cette
    friction, mais il faut le prouver, pas le déclarer.
 
-### Ce qui resterait côté Miai, le jour venu
+### Ce qui resterait à faire, le jour venu
 
-- Décider du moment : Miai a demandé le 2026-12-20 de préparer les
-  métadonnées dès maintenant et de déposer quand ce sera stable ;
+- Décider du moment : déposer quand le projet sera stable,
   probablement après une période de stabilité, et idéalement quand
   Ocelys lui-même est présentable à F-Droid.
-- Compte GitLab et merge request sur `fdroiddata` (ou demande
-  d'inclusion), réponses aux relecteurs, éventuelle attente de maturité.
+- Compte GitLab du mainteneur et merge request sur `fdroiddata` (ou
+  demande d'inclusion), réponses aux relecteurs, éventuelle attente
+  de maturité.
 - Captures propres de la version stable sur l'appareil (liste précise
   dans `docs/FDROID.md`).
 
@@ -118,4 +113,4 @@ une évaluation, pas une promesse d'acceptation.
 - Gardes CI compatibles F-Droid : permissions exactes, aucun composant
   d'arrière-plan, catalogue épinglé, aucune dépendance d'exécution,
   licence GPL-3.0 présente.
-- Aucune soumission faite ni à faire sans accord explicite.
+- Aucune soumission effectuée à ce jour.

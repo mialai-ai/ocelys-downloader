@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir -p ~/.android
           # JKS explicitement : Gradle attend du JKS, un keystore PKCS12
-          # restauré serait ignoré et la clé régénérée (piège vécu sur Ocelys).
+          # restauré serait ignoré et la clé régénérée (piège connu).
           keytool -genkeypair -v \
             -storetype JKS \
             -keystore ~/.android/debug.keystore \

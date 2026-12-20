@@ -2,10 +2,9 @@
 
 Attention : Code généré par IA
 
-Décision de Miai (2026-12-20) : préparer les métadonnées F-Droid dès
-maintenant, déposer le jour où ce sera stable. **Aucune demande
-F-Droid n'a été déposée** et aucune ne le sera sans son feu vert
-ultérieur. Obtainium reste le canal principal.
+Les métadonnées F-Droid sont préparées à l'avance ; le dépôt de la
+demande attendra que le projet soit stable. **Aucune demande F-Droid
+n'a été déposée** à ce jour. Obtainium reste le canal principal.
 
 ## Ce qui est prêt dans ce dépôt
 
@@ -23,7 +22,7 @@ Structure fastlane vérifiée contre la documentation F-Droid actuelle
 - `images/icon.png` 512×512 dérivée du vectoriel réel de l'application
   (fond, anneau et flèche identiques), `images/featureGraphic.png`
   1024×500.
-- `images/phoneScreenshots/1.png` : capture réelle de Miai (carte OCR
+- `images/phoneScreenshots/1.png` : capture réelle de l'application (carte OCR
   français installé, 0.1.0) recadrée sur fond noir, sans barre de
   statut ni donnée personnelle. C'est une vitrine provisoire honnête,
   à remplacer par les captures de la version stable ci-dessous. La
@@ -76,8 +75,9 @@ personnelle, thème de l'application :
 Les déposer dans `images/phoneScreenshots/` de fr-FR (et en-US si
 l'interface devient anglaise), numérotées dans l'ordre d'affichage.
 
-## Ce qui restera côté Miai le jour venu
+## Ce qui restera à faire avant un dépôt
 
-Feu vert explicite, compte GitLab, merge request `fdroiddata` ou
+Décision de déposer, compte GitLab du mainteneur, merge request
+`fdroiddata` ou
 demande d'inclusion, réponses aux relecteurs, choix signature
 F-Droid contre build reproductible, éventuelle attente de maturité.

@@ -2,7 +2,7 @@
 
 Attention : Code généré par IA
 
-Même mécanisme qu'Ocelys, à la demande de Miai : **clé stable restaurée
+Même mécanisme qu'Ocelys : **clé stable restaurée
 depuis le cache CI**, empreinte SHA-256 du certificat épinglée dans le
 workflow et vérifiée à chaque run sur le keystore restauré **et** sur
 l'APK produit. Échec explicite si le cache est absent ou si l'empreinte
@@ -18,7 +18,7 @@ par une autre clé ne s'installe pas par-dessus l'application installée
   cache, pas d'un secret.
 - Génération **unique** à l'amorçage, au format **JKS explicite**
   (Gradle attend du JKS ; un keystore PKCS12 restauré serait ignoré et
-  la clé régénérée, piège vécu sur Ocelys ; conversion PKCS12 → JKS
+  la clé régénérée, piège connu ; conversion PKCS12 → JKS
   prévue si un ancien cache réapparaît, même clé, même empreinte).
 - Empreinte épinglée : `EXPECTED_SIGNING_CERT_SHA256` dans
   `.github/workflows/android.yml` (source unique, relue par le workflow
@@ -29,7 +29,7 @@ par une autre clé ne s'installe pas par-dessus l'application installée
 - L'APK publié (artefact Actions, pré-release Obtainium, release
   stable) est l'APK **release R8 signé par cette clé stable**.
   Plus aucune pré-release avec un APK debug éphémère.
-- Pré-release à chaque mise à jour selon la règle de Miai :
+- Pré-release à chaque mise à jour (voir REGLES-DU-PROJET.md) :
   `v<version>-test`, asset unique `ocelys-downloader-v<version>-test.apk`,
   notes avec taille, SHA-256 de l'APK et empreinte du certificat.
   Le tag stable `v<version>` reste réservé à la release stable, signée
@@ -50,7 +50,7 @@ Si le cache disparaît malgré tout : la CI **échoue explicitement**,
 elle ne régénère rien. Procédure alors : restauration de la sauvegarde
 chiffrée ci-dessous si elle existe, sinon rotation volontaire
 (désinstallation une fois, modèles à retélécharger). Voie de secours
-éventuelle à long terme : clé personnelle de Miai en secrets CI
+éventuelle à long terme : clé de signature dédiée en secrets CI
 (`OCELYS_DOWNLOADER_KEYSTORE_BASE64` et compagnie, ancienne procédure),
 à décider seulement si le cache devient un problème réel ; ce n'est
 pas le mécanisme en place.
@@ -62,7 +62,7 @@ la sauvegarde chiffrée gardée hors GitHub est la protection durable.
 
 Prérequis : le secret de dépôt `SIGNING_BACKUP_PASSPHRASE` existe
 (Settings, Secrets and variables, Actions), phrase de passe forte
-gardée dans un gestionnaire de mots de passe, jamais dans le chat,
+gardée dans un gestionnaire de mots de passe, jamais partagée,
 jamais perdue : sans elle, la sauvegarde est inutilisable.
 
 1. GitHub, onglet Actions, « Exporter la sauvegarde chiffrée de la

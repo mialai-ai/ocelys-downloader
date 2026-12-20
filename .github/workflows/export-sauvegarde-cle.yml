@@ -75,7 +75,7 @@ jobs:
             echo "## Sauvegarde chiffrée de la clé de signature Ocelys Downloader"
             echo ""
             echo "Téléchargez l'artefact ci-dessous, gardez-le en deux endroits hors GitHub, puis supprimez l'artefact."
-            echo "La phrase de passe reste dans votre gestionnaire de mots de passe, jamais dans le chat."
+            echo "La phrase de passe reste dans votre gestionnaire de mots de passe, ne la partagez jamais."
             echo ""
             echo "SHA-256 du fichier chiffré :"
             echo '```'

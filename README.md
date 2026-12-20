@@ -70,6 +70,7 @@ Variante cliquable (redirection Obtainium) :
 [Ajouter à Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/mialai-ai/ocelys-downloader)
 
 Déploiement Obtainium et évaluation F-Droid : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
+Règles et principes du projet : [docs/REGLES-DU-PROJET.md](docs/REGLES-DU-PROJET.md).
 Signature et publication d'une release : [docs/SIGNATURE-ET-RELEASES.md](docs/SIGNATURE-ET-RELEASES.md).
 
 ## Licence et crédits
