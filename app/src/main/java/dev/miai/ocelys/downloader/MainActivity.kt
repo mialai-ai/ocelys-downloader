@@ -8,7 +8,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -94,6 +93,8 @@ class MainActivity : Activity() {
     private fun actionButton(label: String, primary: Boolean = false): Button = Button(this).apply {
         text = label
         isAllCaps = false
+        isSingleLine = true
+        maxLines = 1
         textSize = 15f
         setTextColor(if (primary) Color.WHITE else accentColor)
         background = GradientDrawable().apply {
@@ -207,8 +208,13 @@ class MainActivity : Activity() {
         )
         root.addView(aboutCard)
 
+        root.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
         setContentView(ScrollView(this).apply {
             setBackgroundColor(bgColor)
+            isFillViewport = false
             addView(root)
         })
     }
@@ -237,8 +243,11 @@ class MainActivity : Activity() {
         card.addView(progress)
 
         val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.START
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
         val downloadButton = actionButton("Télécharger", primary = true)
         downloadButton.setOnClickListener {
@@ -260,9 +269,13 @@ class MainActivity : Activity() {
             }
             refreshAll()
         }
-        buttons.addView(downloadButton)
-        buttons.addView(importButton)
-        buttons.addView(deleteButton)
+        for (button in listOf(downloadButton, importButton, deleteButton)) {
+            button.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+            buttons.addView(button)
+        }
         card.addView(buttons)
 
         modelViews[model.id] = ModelViews(state, progress, downloadButton, importButton, deleteButton)
@@ -431,6 +444,7 @@ class MainActivity : Activity() {
             }
             views.downloadButton.isEnabled = downloadingId == null || downloading
             views.importButton.isEnabled = downloadingId == null
+            views.deleteButton.visibility = if (installed) View.VISIBLE else View.GONE
             views.deleteButton.isEnabled = installed && downloadingId == null
         }
     }
