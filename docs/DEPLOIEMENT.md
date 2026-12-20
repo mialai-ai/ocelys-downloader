@@ -6,13 +6,21 @@ Attention : Code généré par IA
 
 - Release GitHub **stable**, un seul APK signé nommé
   `ocelys-downloader-vX.Y.Z.apk`, aucun APK debug dans la release stable.
-- Exception de test assumée le 2026-12-20 à la demande de Miai : une
-  **pré-release** `v0.1.0-test` recopie l'APK debug éphémère du run CI
-  50609198757 (taille et SHA-256 revérifiés par le workflow
-  `.github/workflows/prerelease-test.yml` avant publication), pour
-  qu'Obtainium avec pré-releases incluses le trouve. Elle ne brûle pas
-  le tag stable `v0.1.0`, réservé à la release signée, et ses notes
-  disent la désinstallation requise avant cette release.
+- **Règle permanente de Miai (2026-12-20)** : « à chaque maj, copie
+  l'apk des actions dans un release, qui doit être un pré-release, sauf
+  contre indication ». Donc à **chaque livraison** : pré-release GitHub
+  `v<version>-test` avec l'APK des Actions en asset unique
+  `ocelys-downloader-v<version>-test.apk`, notes de version en français,
+  lien Obtainium et lien de la pré-release en texte brut copiable dans
+  le rapport de livraison. Le workflow réutilisable
+  `.github/workflows/prerelease-test.yml` le fait automatiquement après
+  chaque Android CI verte sur `main` (taille et SHA-256 calculés et
+  publiés dans les notes, commit cible = commit du run) ; première
+  application manuelle : `v0.1.0-test` recopiant l'APK du run CI
+  50609198757, taille et SHA-256 revérifiés avant publication.
+  La pré-release ne brûle jamais le tag stable `v<version>`, réservé à
+  la release signée, et ses notes disent la signature debug éphémère et
+  la désinstallation requise avant cette release.
 - Tag `vX.Y.Z` exactement égal à `versionName`, `versionCode` croissant.
 - Notes de version en français générées par la CI : taille de l'APK,
   SHA-256 de l'APK, empreinte SHA-256 du certificat de signature.

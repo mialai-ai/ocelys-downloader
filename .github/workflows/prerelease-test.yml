@@ -1,22 +1,28 @@
 # Attention : Code généré par IA
-# Pré-release de TEST demandée par Miai le 2026-12-20 : recopier l'APK de
-# test existant du run CI 50609198757 (commit ed8d7e0, version 0.1.0) en
-# asset d'une pré-release GitHub, pour qu'Obtainium (pré-releases
-# incluses) le trouve. Ne brûle pas le tag stable v0.1.0, réservé à la
-# release signée : tag v0.1.0-test, pré-release, APK debug éphémère
-# clairement nommé test. La garde release stable signée est inchangée.
-# Déclenché par la poussée de ce fichier sur main (le jeton du connecteur
-# n'a pas la permission Actions pour un dispatch API) et manuellement via
-# workflow_dispatch. Idempotent : si la pré-release existe déjà avec le
-# bon asset, ne fait rien.
-name: Pré-release de test 0.1.0
+# Règle permanente de Miai (2026-12-20) : à chaque mise à jour, copier
+# l'APK des Actions dans une release GitHub en PRÉ-RELEASE, sauf
+# contre-indication de sa part, pour qu'Obtainium (pré-releases incluses)
+# le trouve. Ce workflow est réutilisable : après chaque Android CI verte
+# sur main, il récupère l'artefact debug de test de ce run, vérifie
+# taille et SHA-256, puis crée la pré-release v<version>-test ciblant le
+# commit du run, avec l'APK en asset unique clairement nommé test.
+# Il ne brûle jamais le tag stable v<version>, réservé à la release
+# signée (secrets de signature, voir docs/SIGNATURE-ET-RELEASES.md).
+# Idempotent par version : si v<version>-test existe déjà, il vérifie
+# l'asset et ne recrée rien ; une nouvelle maj doit incrémenter la version.
+name: Pré-release de test Obtainium
 
 on:
-  workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: ["Android CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - ".github/workflows/prerelease-test.yml"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run Android CI dont recopier l'artefact"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -24,74 +30,123 @@ permissions:
 
 jobs:
   prerelease-test:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Récupérer l'artefact du run CI 50609198757
+      - name: Identifier le run, le commit et la version
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            run_id="$INPUT_RUN_ID"
+            sha="$(gh run view "$run_id" --repo mialai-ai/ocelys-downloader --json headSha --jq .headSha)"
+            conclusion="$(gh run view "$run_id" --repo mialai-ai/ocelys-downloader --json conclusion --jq .conclusion)"
+            test "$conclusion" = "success"
+          else
+            run_id="$WORKFLOW_RUN_ID"
+            sha="$WORKFLOW_RUN_SHA"
+          fi
+          # versionName lu dans le code du commit exact du run.
+          version="$(gh api "repos/mialai-ai/ocelys-downloader/contents/app/build.gradle.kts?ref=$sha" \
+            --jq .content | base64 -d | grep -oP 'versionName = "\K[^"]+' | head -n 1)"
+          test -n "$version"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Run $run_id, commit $sha, version $version"
+
+      - name: Récupérer l'artefact APK du run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p artifact
-          gh run download 50609198757 \
+          gh run download "${{ steps.meta.outputs.run_id }}" \
             --repo mialai-ai/ocelys-downloader \
             --name ocelys-downloader-debug-test-apk \
             --dir artifact
           find artifact -type f -print
 
-      - name: Vérifier taille et SHA-256 exacts, renommer en test
+      - name: Vérifier l'APK et le renommer en test
+        id: apk
         run: |
           set -euo pipefail
+          count="$(find artifact -name '*.apk' -type f | wc -l)"
+          test "$count" = "1"
           apk="$(find artifact -name '*.apk' -type f | head -n 1)"
-          test -n "$apk"
           size="$(stat -c%s "$apk")"
-          echo "APK: $apk ($size octets)"
-          test "$size" = "2417883"
-          echo "5c3303d389377065a9037787adaf924618ba5f4edb1ae27d8694e9f999d7bd16  $apk" | sha256sum -c -
-          cp "$apk" ocelys-downloader-v0.1.0-test.apk
+          test "$size" -le 5242880
+          sha256="$(sha256sum "$apk" | cut -d' ' -f1)"
+          name="ocelys-downloader-v${{ steps.meta.outputs.version }}-test.apk"
+          cp "$apk" "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "$name : $size octets, SHA-256 $sha256"
 
-      - name: Créer la pré-release v0.1.0-test (ou vérifier l'existante)
+      - name: Créer la pré-release de test (ou vérifier l'existante)
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          SHA: ${{ steps.meta.outputs.sha }}
+          RUN_ID: ${{ steps.meta.outputs.run_id }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+          APK_SIZE: ${{ steps.apk.outputs.size }}
+          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
         run: |
           set -euo pipefail
-          cat > notes.md <<'EOF'
+          tag="v${VERSION}-test"
+          cat > notes.md <<EOF
           Attention : Code généré par IA
 
-          Version de **test** d'Ocelys Downloader 0.1.0, publiée en
+          Version de **test** d'Ocelys Downloader ${VERSION}, publiée en
           pré-release pour Obtainium (activer « Inclure les
-          pre-releases »).
+          pre-releases »). Règle du projet : chaque mise à jour copie
+          l'APK des Actions en pré-release, sauf contre-indication.
 
           - APK de test signé par une clé **debug éphémère de CI** :
             il faudra le **désinstaller avant la première release
             signée** (réglages et modèles téléchargés perdus).
-          - Taille : 2 417 883 octets.
-          - SHA-256 : `5c3303d389377065a9037787adaf924618ba5f4edb1ae27d8694e9f999d7bd16`
-          - Permissions : INTERNET et ACCESS_NETWORK_STATE seulement.
-          - Catalogue OCR Tesseract anglais/français, bridge lecture
-            seule désactivé par défaut. Le bridge côté Ocelys n'est pas
-            encore branché.
+          - Taille : ${APK_SIZE} octets.
+          - SHA-256 : \`${APK_SHA256}\`
+          - Permissions : INTERNET et ACCESS_NETWORK_STATE seulement,
+            vérifiées en CI sur l'APK produit.
+          - Run CI source : https://github.com/mialai-ai/ocelys-downloader/actions/runs/${RUN_ID}
+          - Commit : \`${SHA}\`
 
           Lien Obtainium :
 
-          ```
+          \`\`\`
           obtainium://add/https://github.com/mialai-ai/ocelys-downloader
-          ```
+          \`\`\`
           EOF
-          if gh release view v0.1.0-test --repo mialai-ai/ocelys-downloader >/dev/null 2>&1; then
-            echo "Pré-release v0.1.0-test déjà présente, asset revérifié par l'étape suivante."
+          if gh release view "$tag" --repo mialai-ai/ocelys-downloader >/dev/null 2>&1; then
+            echo "Pré-release $tag déjà présente : vérification de l'asset."
+            existing_size="$(gh release view "$tag" --repo mialai-ai/ocelys-downloader \
+              --json assets --jq ".assets[] | select(.name == \"$APK_NAME\") | .size")"
+            test "$existing_size" = "$APK_SIZE"
           else
-            gh release create v0.1.0-test ocelys-downloader-v0.1.0-test.apk \
+            gh release create "$tag" "$APK_NAME" \
               --repo mialai-ai/ocelys-downloader \
-              --target ed8d7e0d38166db197ea1c6d9ff8a2ac52d053b8 \
+              --target "$SHA" \
               --prerelease \
-              --title "Ocelys Downloader 0.1.0 — test" \
+              --title "Ocelys Downloader ${VERSION} — test" \
               --notes-file notes.md
           fi
 
       - name: Vérifier la pré-release publiée
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          gh release view v0.1.0-test --repo mialai-ai/ocelys-downloader \
+          gh release view "v${VERSION}-test" --repo mialai-ai/ocelys-downloader \
             --json tagName,name,isPrerelease,targetCommitish,url,assets
