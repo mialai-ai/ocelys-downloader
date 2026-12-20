@@ -10,9 +10,12 @@ Attention : Code généré par IA
   l'apk des actions dans un release, qui doit être un pré-release, sauf
   contre indication ». Donc à **chaque livraison** : pré-release GitHub
   `v<version>-test` avec l'APK des Actions en asset unique
-  `ocelys-downloader-v<version>-test.apk`, notes de version en français,
-  lien Obtainium et lien de la pré-release en texte brut copiable dans
-  le rapport de livraison. Le workflow réutilisable
+  `ocelys-downloader-v<version>-test.apk`, notes de version en français
+  et lien de la pré-release en texte brut copiable dans le rapport de
+  livraison. Précision de Miai (2026-12-20) : pas besoin de lui
+  redonner le lien `obtainium://add/...` à chaque livraison ; ce lien
+  ne se donne que lorsqu'il le demande ou pour un nouveau dépôt. Le
+  workflow réutilisable
   `.github/workflows/prerelease-test.yml` le fait automatiquement après
   chaque Android CI verte sur `main` (taille et SHA-256 calculés et
   publiés dans les notes, commit cible = commit du run) ; première
