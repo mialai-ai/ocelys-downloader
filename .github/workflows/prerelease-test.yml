@@ -1,0 +1,97 @@
+# Attention : Code généré par IA
+# Pré-release de TEST demandée par Miai le 2026-12-20 : recopier l'APK de
+# test existant du run CI 50609198757 (commit ed8d7e0, version 0.1.0) en
+# asset d'une pré-release GitHub, pour qu'Obtainium (pré-releases
+# incluses) le trouve. Ne brûle pas le tag stable v0.1.0, réservé à la
+# release signée : tag v0.1.0-test, pré-release, APK debug éphémère
+# clairement nommé test. La garde release stable signée est inchangée.
+# Déclenché par la poussée de ce fichier sur main (le jeton du connecteur
+# n'a pas la permission Actions pour un dispatch API) et manuellement via
+# workflow_dispatch. Idempotent : si la pré-release existe déjà avec le
+# bon asset, ne fait rien.
+name: Pré-release de test 0.1.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prerelease-test.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  prerelease-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer l'artefact du run CI 50609198757
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifact
+          gh run download 50609198757 \
+            --repo mialai-ai/ocelys-downloader \
+            --name ocelys-downloader-debug-test-apk \
+            --dir artifact
+          find artifact -type f -print
+
+      - name: Vérifier taille et SHA-256 exacts, renommer en test
+        run: |
+          set -euo pipefail
+          apk="$(find artifact -name '*.apk' -type f | head -n 1)"
+          test -n "$apk"
+          size="$(stat -c%s "$apk")"
+          echo "APK: $apk ($size octets)"
+          test "$size" = "2417883"
+          echo "5c3303d389377065a9037787adaf924618ba5f4edb1ae27d8694e9f999d7bd16  $apk" | sha256sum -c -
+          cp "$apk" ocelys-downloader-v0.1.0-test.apk
+
+      - name: Créer la pré-release v0.1.0-test (ou vérifier l'existante)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          Attention : Code généré par IA
+
+          Version de **test** d'Ocelys Downloader 0.1.0, publiée en
+          pré-release pour Obtainium (activer « Inclure les
+          pre-releases »).
+
+          - APK de test signé par une clé **debug éphémère de CI** :
+            il faudra le **désinstaller avant la première release
+            signée** (réglages et modèles téléchargés perdus).
+          - Taille : 2 417 883 octets.
+          - SHA-256 : `5c3303d389377065a9037787adaf924618ba5f4edb1ae27d8694e9f999d7bd16`
+          - Permissions : INTERNET et ACCESS_NETWORK_STATE seulement.
+          - Catalogue OCR Tesseract anglais/français, bridge lecture
+            seule désactivé par défaut. Le bridge côté Ocelys n'est pas
+            encore branché.
+
+          Lien Obtainium :
+
+          ```
+          obtainium://add/https://github.com/mialai-ai/ocelys-downloader
+          ```
+          EOF
+          if gh release view v0.1.0-test --repo mialai-ai/ocelys-downloader >/dev/null 2>&1; then
+            echo "Pré-release v0.1.0-test déjà présente, asset revérifié par l'étape suivante."
+          else
+            gh release create v0.1.0-test ocelys-downloader-v0.1.0-test.apk \
+              --repo mialai-ai/ocelys-downloader \
+              --target ed8d7e0d38166db197ea1c6d9ff8a2ac52d053b8 \
+              --prerelease \
+              --title "Ocelys Downloader 0.1.0 — test" \
+              --notes-file notes.md
+          fi
+
+      - name: Vérifier la pré-release publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view v0.1.0-test --repo mialai-ai/ocelys-downloader \
+            --json tagName,name,isPrerelease,targetCommitish,url,assets

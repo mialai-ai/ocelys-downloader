@@ -4,9 +4,15 @@ Attention : Code généré par IA
 
 ## Obtainium : prêt dès la première release signée
 
-- Release GitHub **stable** (jamais pré-release pour la version testable),
-  un seul APK signé nommé `ocelys-downloader-vX.Y.Z.apk`, aucun APK debug
-  dans la release.
+- Release GitHub **stable**, un seul APK signé nommé
+  `ocelys-downloader-vX.Y.Z.apk`, aucun APK debug dans la release stable.
+- Exception de test assumée le 2026-12-20 à la demande de Miai : une
+  **pré-release** `v0.1.0-test` recopie l'APK debug éphémère du run CI
+  50609198757 (taille et SHA-256 revérifiés par le workflow
+  `.github/workflows/prerelease-test.yml` avant publication), pour
+  qu'Obtainium avec pré-releases incluses le trouve. Elle ne brûle pas
+  le tag stable `v0.1.0`, réservé à la release signée, et ses notes
+  disent la désinstallation requise avant cette release.
 - Tag `vX.Y.Z` exactement égal à `versionName`, `versionCode` croissant.
 - Notes de version en français générées par la CI : taille de l'APK,
   SHA-256 de l'APK, empreinte SHA-256 du certificat de signature.
@@ -38,7 +44,7 @@ une évaluation, pas une promesse d'acceptation.
   Google Maven / Maven Central uniquement.
 - Aucun tracking, aucune analytics, aucune publicité.
 - Les modèles téléchargés sont des **données libres**, pas du code
-  exécutable : Tesseract `tessdata_fast` Apache-2.0, plus tard
+  exécutable : Tesseract `tessdata_fast` Apache-2.0,
   Bergamot/Mozilla MPL-2.0. Téléchargement uniquement sur appui
   explicite, source, taille et licence affichées avant, empreinte
   SHA-256 épinglée et vérifiée.
@@ -66,7 +72,7 @@ une évaluation, pas une promesse d'acceptation.
 2. **Maturité** : projet tout neuf, historique court, maintenance à
    prouver. F-Droid regarde l'activité et la pérennité.
 3. **Anti-feature possible** *Non-Free Network Services* à cause du
-   téléchargement par défaut depuis GitHub (et plus tard Mozilla),
+   téléchargement par défaut depuis GitHub et Mozilla,
    malgré l'import manuel. Une URL miroir configurable serait une parade
    supplémentaire, au prix d'affaiblir l'épinglage de l'hôte ; l'empreinte
    épinglée continuerait de garantir l'intégrité. À décider seulement si
