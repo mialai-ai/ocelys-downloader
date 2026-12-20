@@ -47,13 +47,67 @@ dépôt. Parade : workflow `cache-cle-stable.yml` qui restaure et
 vérifie le cache deux fois par semaine, sans rien publier.
 
 Si le cache disparaît malgré tout : la CI **échoue explicitement**,
-elle ne régénère rien. Procédure alors : rotation volontaire ci-dessus
-(désinstallation une fois, modèles à retélécharger), ou restauration
-d'une sauvegarde du keystore si elle existe. Voie de secours éventuelle
-à long terme : clé personnelle de Miai en secrets CI
+elle ne régénère rien. Procédure alors : restauration de la sauvegarde
+chiffrée ci-dessous si elle existe, sinon rotation volontaire
+(désinstallation une fois, modèles à retélécharger). Voie de secours
+éventuelle à long terme : clé personnelle de Miai en secrets CI
 (`OCELYS_DOWNLOADER_KEYSTORE_BASE64` et compagnie, ancienne procédure),
 à décider seulement si le cache devient un problème réel ; ce n'est
 pas le mécanisme en place.
+
+## Exporter la sauvegarde chiffrée de la clé
+
+Même mécanisme que l'export Ocelys : le cache n'est pas un coffre,
+la sauvegarde chiffrée gardée hors GitHub est la protection durable.
+
+Prérequis : le secret de dépôt `SIGNING_BACKUP_PASSPHRASE` existe
+(Settings, Secrets and variables, Actions), phrase de passe forte
+gardée dans un gestionnaire de mots de passe, jamais dans le chat,
+jamais perdue : sans elle, la sauvegarde est inutilisable.
+
+1. GitHub, onglet Actions, « Exporter la sauvegarde chiffrée de la
+   clé », Run workflow, branche `main`. Lien direct :
+   https://github.com/mialai-ai/ocelys-downloader/actions/workflows/export-sauvegarde-cle.yml
+2. Le run restaure la clé depuis le cache (échec explicite si le
+   cache est absent, jamais de régénération), vérifie l'empreinte
+   épinglée, chiffre avec `SIGNING_BACKUP_PASSPHRASE`
+   (AES-256-CBC, sel, PBKDF2 600 000 itérations, comme Ocelys),
+   re-déchiffre dans le runner et revérifie l'empreinte, puis publie
+   l'artefact `ocelys-downloader-signature-sauvegarde-chiffree`
+   (rétention 3 jours) et le SHA-256 du fichier chiffré dans le
+   résumé du run. La clé en clair ne quitte jamais le runner.
+3. Télécharger l'artefact, vérifier son SHA-256, garder le fichier
+   `ocelys-downloader-cle-signature.keystore.enc` en deux endroits
+   hors GitHub (par exemple gestionnaire de mots de passe et disque
+   externe), puis supprimer l'artefact du run.
+
+Déchiffrement local, le jour où il faut restaurer :
+
+```sh
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+  -in ocelys-downloader-cle-signature.keystore.enc \
+  -out debug.keystore
+keytool -list -v -keystore debug.keystore -storepass android \
+  -alias androiddebugkey
+```
+
+L'empreinte affichée doit être celle épinglée dans `android.yml` :
+`b0eb1f24d2adf41eed080fa67a556f25a7115c349b87cf4770cbc276774089a4`.
+
+## Restauration en cas de perte du cache
+
+1. Retrouver la sauvegarde chiffrée et sa phrase de passe.
+2. Déchiffrer localement, vérifier l'empreinte épinglée.
+3. Remettre la clé à disposition de la CI : recréer les secrets de
+   signature depuis la sauvegarde déchiffrée (voie de secours
+   ci-dessus) et basculer le workflow dessus, ou réamorcer le cache
+   avec le keystore restauré, sans jamais générer une autre clé.
+4. Lancer la CI, vérifier empreinte du keystore, signature de
+   l'APK produit, installation par-dessus et réglages conservés.
+5. Sauvegarde et phrase de passe perdues toutes les deux : rotation
+   volontaire uniquement (`ALLOW_NEW_DEBUG_KEY=true`), nouvelle
+   empreinte à épingler, désinstallation unique côté appareil.
+   Jamais pour débloquer une CI.
 
 ## Transition
 
