@@ -1,1 +1,69 @@
-# ocelys-downloader
+# Ocelys Downloader
+
+Attention : Code généré par IA
+
+Extension optionnelle d'[Ocelys](https://github.com/mialai-ai/ocelys)
+(dépôt principal historique, anciennement `orbit-touch`, renommé — même
+historique). Seul ce dépôt-ci, `ocelys-downloader`, est nouveau.
+
+Ocelys garde **zéro permission réseau**. Ocelys Downloader est la seule
+application du duo à avoir accès à Internet, uniquement pour :
+
+1. télécharger, sur appui explicite, des modèles OCR/traduction depuis leur
+   source officielle, avec taille et licence affichées ;
+2. vérifier leur empreinte SHA-256 épinglée avant installation ;
+3. les transmettre en local à Ocelys par un bridge en lecture seule,
+   désactivé par défaut, dans l'esprit du bridge de Breezy Weather.
+
+Elle ne reçoit **jamais** de texte, de capture ou d'image de l'utilisateur.
+L'OCR et la traduction tournent dans Ocelys, localement, sur action
+explicite. Aucun service permanent, aucun sondage, aucun suivi, aucune
+publicité. Permissions Android : `INTERNET` et `ACCESS_NETWORK_STATE`,
+rien d'autre — la CI le vérifie sur l'APK produit.
+
+Il est aussi possible d'**importer un fichier modèle manuellement**, sans
+réseau : même vérification de taille et d'empreinte.
+
+## État actuel (0.1.0)
+
+- Catalogue OCR Tesseract `tessdata_fast` : anglais (4 113 088 octets) et
+  français (1 130 365 octets), source officielle épinglée par commit,
+  empreintes SHA-256 vérifiées depuis la source le 2026-12-20.
+- Téléchargement HTTPS annulable avec progression, stockage privé,
+  suppression, import manuel vérifié.
+- Bridge `ContentProvider` lecture seule : opt-in désactivé par défaut,
+  appelant refusé sauf Ocelys (package `dev.miai.orbittouch` + certificat
+  épinglé). Protocole complet : [docs/BRIDGE.md](docs/BRIDGE.md).
+- Pas encore au catalogue : traduction Bergamot/Marian anglais → français.
+  Elle n'arrivera qu'avec source, taille et empreinte vérifiées.
+- Côté Ocelys, la récupération des modèles par le bridge reste à brancher
+  dans le dépôt principal : cette extension prouve son côté du protocole,
+  pas encore la chaîne complète sur l'appareil.
+
+Budget taille : pack de base ≤ 100 Mo (extension ≤ 5 Mio, vérifié en CI ;
+Ocelys + moteurs ≤ 25 Mo ; OCR eng+fra ≤ 10 Mo ; traduction en→fr ≤ 40 Mo).
+
+## Installation et mises à jour (Obtainium)
+
+Releases GitHub stables, un seul APK signé par release, nommé
+`ocelys-downloader-vX.Y.Z.apk`, tag égal à la version. Lien d'ajout
+Obtainium, en texte copiable :
+
+```
+obtainium://add/https://github.com/mialai-ai/ocelys-downloader
+```
+
+Variante cliquable (redirection Obtainium) :
+[Ajouter à Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/mialai-ai/ocelys-downloader)
+
+Déploiement Obtainium et évaluation F-Droid : [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md).
+Signature et publication d'une release : [docs/SIGNATURE-ET-RELEASES.md](docs/SIGNATURE-ET-RELEASES.md).
+
+## Licence et crédits
+
+Code sous licence **GPL-3.0** (voir [LICENSE](LICENSE)), par cohérence
+avec Ocelys. Modèles et crédits tiers : [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+(Tesseract et `tessdata_fast`, Apache-2.0 ; Bergamot/Marian et modèles
+Mozilla, MPL-2.0, quand la traduction arrivera).
+
+Projet indépendant, non affilié à Tesseract, Mozilla ni Breezy Weather.

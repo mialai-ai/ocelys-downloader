@@ -1,0 +1,1 @@
+First release: Tesseract OCR catalog (English and French) with verified fingerprints, cancellable downloads, verified manual import, read-only bridge to Ocelys disabled by default, optional OLED black.

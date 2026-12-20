@@ -1,0 +1,13 @@
+# Attention : Code généré par IA
+.gradle/
+build/
+app/build/
+local.properties
+*.keystore
+*.jks
+*.p12
+keystore.properties
+*.apk
+*.aab
+.idea/
+captures/

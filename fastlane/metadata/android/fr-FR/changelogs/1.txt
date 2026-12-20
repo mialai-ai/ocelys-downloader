@@ -1,0 +1,1 @@
+Première version : catalogue OCR Tesseract anglais et français avec empreintes vérifiées, téléchargement annulable, import manuel vérifié, bridge lecture seule vers Ocelys désactivé par défaut, noir OLED en option.

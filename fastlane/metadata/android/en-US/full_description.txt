@@ -1,0 +1,7 @@
+Ocelys Downloader is the optional companion app for Ocelys. Ocelys itself has zero network permission; this app is the only one with Internet access, solely to download OCR and translation models from their official source when you explicitly tap download, verify their pinned SHA-256 fingerprint, then hand them to Ocelys locally through a read-only bridge that is disabled by default.
+
+It never receives your text, screenshots or images. OCR and translation run inside Ocelys, on device. No permanent service, no tracking, no ads.
+
+The INTERNET permission is only used for the model downloads you trigger. Source, size and license are shown before every download. Models are free data (Tesseract, Apache-2.0; later Bergamot/Mozilla, MPL-2.0), not executable code. You can also import a model file manually, with no network, under the same fingerprint check.
+
+Note: AI-generated code.

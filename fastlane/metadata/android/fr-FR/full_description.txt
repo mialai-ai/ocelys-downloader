@@ -1,0 +1,7 @@
+Ocelys Downloader est l'extension optionnelle d'Ocelys. Ocelys garde zéro permission réseau ; cette application est la seule à avoir accès à Internet, uniquement pour télécharger, sur ton appui explicite, des modèles OCR et de traduction depuis leur source officielle, vérifier leur empreinte SHA-256 épinglée, puis les transmettre en local à Ocelys par un bridge en lecture seule désactivé par défaut.
+
+Elle ne reçoit jamais tes textes, captures ou images. L'OCR et la traduction tournent dans Ocelys, localement. Aucun service permanent, aucun suivi, aucune publicité.
+
+La permission INTERNET sert uniquement au téléchargement des modèles que tu déclenches. Source, taille et licence sont affichées avant chaque téléchargement. Les modèles sont des données libres (Tesseract, Apache-2.0 ; plus tard Bergamot/Mozilla, MPL-2.0), pas du code exécutable. Tu peux aussi importer un fichier modèle manuellement, sans réseau, avec la même vérification d'empreinte.
+
+Attention : Code généré par IA
