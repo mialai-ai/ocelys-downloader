@@ -74,7 +74,6 @@ object ModelStore {
         file.inputStream().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
-                if (cancelled?.get() == true) throw IOException("Annulé.")
                 val read = input.read(buffer)
                 if (read <= 0) break
                 digest.update(buffer, 0, read)
