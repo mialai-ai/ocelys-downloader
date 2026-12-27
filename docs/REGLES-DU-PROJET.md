@@ -62,6 +62,10 @@ internes.
 - Après chaque livraison, trois pistes d'évolution sont proposées et
   le mainteneur choisit lesquelles suivre ; une piste écartée n'est
   pas reproposée telle quelle.
+- **Identité d'auteur** : les commits, tags, commentaires et releases
+  paraissent sous le compte du mainteneur ou le bot GitHub Actions,
+  jamais sous le nom d'un assistant, qui peut correspondre au compte
+  GitHub d'une autre personne.
 - Un correctif n'est annoncé comme réglé qu'après test sur l'appareil
   de test ; avant cela, il est « livré, à tester ».
 
